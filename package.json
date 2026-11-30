@@ -4,7 +4,7 @@
   "description": "Dhaka driving game (Three.js, real OSM roads)",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tests/progress.test.js"
   },
   "keywords": [],
   "author": "",

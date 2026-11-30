@@ -24,6 +24,7 @@ Open `index.html` in a browser (it loads Three.js r128 from cdnjs). Works on des
 - **Day/night** from system time, lighting and street lamps.
 - **Sound** – synthesized engine, crash and horn (Web Audio, no audio files). Slower vehicles ahead sometimes pull aside when you honk.
 - **Music** – paste YouTube video or playlist links; embedded player that can be minimised. Playlist is kept in `localStorage`.
+- **Saved progress** – balance, income, rides and free race tickets are kept in `localStorage` and restored on the next visit. *New career* on the home screen starts over (best records are kept). See [Saved data](#saved-data).
 - **Mobile UI** – compact portrait layout, large touch controls, wider field of view on narrow screens.
 
 ## Repository layout
@@ -36,7 +37,28 @@ Open `index.html` in a browser (it loads Three.js r128 from cdnjs). Works on des
 | `src/traffic.js` | Source of the traffic system: polyline-following vehicles, queueing, collisions. |
 | `tools/convert.py` | Converts a raw Overpass JSON export into `dhaka.json`. |
 | `tools/patches/` | The ordered Python patch scripts used to grow `index.html` feature by feature (history; they assume older versions of the file). |
-| `tests/` | Ad-hoc puppeteer screenshot/behaviour scripts used during development (they point at a local `test.html`; see below). |
+| `tests/progress.test.js` | Automated test for saved progress (`npm test`). |
+| `tests/run*.js` | Ad-hoc puppeteer screenshot/behaviour scripts used during development (they point at a local `test.html`; see below). |
+
+## Saved data
+
+Everything is stored in the browser's `localStorage` on the player's device. Nothing is sent anywhere.
+
+| Key | Contents | Written by |
+|---|---|---|
+| `dhaka.progress` | `{v, bal, income, done, offers, nextRace, at}`: balance (৳), lifetime income, rides completed, free race tickets, income level of the next free ticket, last-save time | `saveProgress()` |
+| `dhakaBest` | Best Delivery Rush run and best Checkpoint Sprint average | `saveBest()` |
+| `dhaka.steer` | Steering mode (wheel / buttons) | steering toggle |
+| `dhakaVol`, `dhakaMTab`, `dhakaPL` | Music volume, selected music tab, YouTube playlist | music player |
+| `dhakaTod` | Time-of-day override | 🕒 button |
+
+How progress saving works (the `PROGRESS` block right after `const G` in `index.html`):
+
+- **What is saved:** only the long-lived fields listed in `PROGRESS.fields`. Live job state (ride requests, the current passenger, mode timers) is not saved, so a reload during a job ends that job. A race entry fee paid before a reload is not refunded.
+- **When:** a change check every 2 s, plus immediately on `pagehide` and when the tab is hidden. Any code that changes `G.bal`, `G.done` etc. is saved automatically, with no call needed.
+- **Validation:** a save is used only if its version matches `PROGRESS.v` and every field is a non-negative whole number. Otherwise the game starts from `PROGRESS.defaults`.
+- **Changing the format:** bump `PROGRESS.v` and add a migration in `loadProgress()`, otherwise old saves are ignored.
+- **Starting values** (balance ৳500 etc.) are configured in `PROGRESS.defaults`.
 
 ## Assets
 
@@ -64,13 +86,14 @@ The game has no bundler. `index.html` is the source of truth and is edited direc
 
 ```bash
 npm install                      # puppeteer-core + three@0.128
+npm test                         # saved-progress test (serves index.html locally, Three.js from node_modules)
 # make an offline copy that uses the local Three.js
 sed 's#https://[^"]*three[^"]*\.js#node_modules/three/build/three.min.js#' index.html > test.html
 node --check <(sed -n '/<script>/,/<\/script>/p' index.html | sed '1d;$d')   # syntax check
 node tests/run16.js p1.png p2.png   # portrait screenshots
 ```
 
-The scripts in `tests/` expect Chrome at `/usr/bin/google-chrome` and `test.html` in the working directory, and were written for a headless software-rendered environment, so adjust the paths for your machine.
+`npm test` uses Chrome at `/usr/bin/google-chrome`; set `CHROME=/path/to/chrome` to change it. The older `tests/run*.js` scripts expect Chrome at `/usr/bin/google-chrome` and `test.html` in the working directory, and were written for a headless software-rendered environment, so adjust the paths for your machine.
 
 ## Known limits / roadmap
 
